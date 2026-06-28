@@ -168,9 +168,9 @@
   // 渲染帮助文档 Tab
   function renderHelpTab() {
     const faqItems = PANEL_DATA.faq.map(item => `
-      <div class="faq-item" data-id="${item.id}">
+      <div class="faq-item" data-id="${escapeAttr(item.id)}">
         <button class="faq-question">
-          <span>${item.question}</span>
+          <span>${escapeHtml(item.question)}</span>
           ${ICONS.chevronDown}
         </button>
         <div class="faq-answer">
@@ -1009,8 +1009,8 @@
           <label class="ssy-label">🔑 API Key 配置</label>
           <div class="ssy-key-row">
             <input type="password" id="ssy-api-key" class="ssy-input" 
-                   placeholder="输入${SSY_NAME} API Key..." 
-                   value="${savedKey}" />
+                   placeholder="${savedKey ? '已保存 (' + keyPreview + ')，输入新 Key 可覆盖' : '输入' + SSY_NAME + ' API Key...'}" 
+                   value="" />
             <button class="ssy-btn ssy-btn-test" id="ssy-test-key" title="测试连接">🔗 测试</button>
             <button class="ssy-btn ssy-btn-save" id="ssy-save-key">保存</button>
           </div>
@@ -1658,7 +1658,7 @@
   // 测试 API Key 连接
   async function ssyTestConnection() {
     const input = document.getElementById('ssy-api-key');
-    const key = input?.value?.trim();
+    const key = input?.value?.trim() || getSSYApiKey();
     if (!key) { showToast('请先输入 API Key', 'error'); return; }
 
     const resultDiv = document.getElementById('ssy-test-result');
@@ -1913,14 +1913,14 @@
       saveBtn.addEventListener('click', () => {
         const input = document.getElementById('ssy-api-key');
         const newKey = input?.value?.trim();
-        if (!newKey) { showToast('请输入 API Key', 'error'); return; }
+        if (!newKey) { showToast('请输入新的 API Key', 'error'); return; }
 
         const oldKey = getSSYApiKey();
         if (oldKey && oldKey !== newKey) {
-          // 已有不同的 Key，二次确认
           if (!confirm('已存在一个 API Key，确定要覆盖吗？')) return;
         }
         setSSYApiKey(newKey);
+        input.value = '';
         showToast('API Key 已保存', 'success');
         // 刷新显示
         switchTab('ai-studio');
@@ -2064,19 +2064,19 @@
   function renderPluginItem(plugin, index) {
     const isAvailable = plugin.status === 'available';
     const iconHtml = plugin.icon 
-      ? `<img src="${plugin.icon}" alt="" class="plugin-icon-img" onerror="this.parentElement.innerHTML='${ICONS.package}'">`
+      ? `<img src="${escapeAttr(plugin.icon)}" alt="" class="plugin-icon-img" onerror="this.style.display='none'">`
       : ICONS.package;
     
     return `
-      <div class="plugin-item" data-plugin-id="${plugin.id || index}">
+      <div class="plugin-item" data-plugin-id="${escapeAttr(plugin.id || index)}">
         <button class="plugin-header">
           <div class="plugin-icon">${iconHtml}</div>
           <div class="plugin-summary">
             <div class="plugin-name">
-              ${plugin.name}
-              ${plugin.version ? `<span class="plugin-version">v${plugin.version}</span>` : ''}
+              ${escapeHtml(plugin.name)}
+              ${plugin.version ? `<span class="plugin-version">v${escapeHtml(plugin.version)}</span>` : ''}
             </div>
-            <div class="plugin-desc">${plugin.description}</div>
+            <div class="plugin-desc">${escapeHtml(plugin.description)}</div>
           </div>
           <span class="plugin-status ${plugin.status}">${isAvailable ? '可用' : '即将推出'}</span>
           <svg class="plugin-expand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -2085,20 +2085,20 @@
         </button>
         <div class="plugin-details">
           <div class="plugin-details-inner">
-            <p class="plugin-full-desc">${plugin.description}</p>
+            <p class="plugin-full-desc">${escapeHtml(plugin.description)}</p>
             ${isAvailable && plugin.install ? `
               <div class="plugin-install-section">
                 <div class="plugin-install-method">
                   <span class="method-label">${ICONS.message} 对 AI 说：</span>
                   <div class="ai-prompt-box">
-                    <span class="ai-prompt-text">${plugin.aiPrompt || '请帮我安装 ' + plugin.name}</span>
-                    <button class="copy-btn" data-copy="${plugin.aiPrompt || '请帮我安装 ' + plugin.name}" title="复制到剪贴板">复制</button>
+                    <span class="ai-prompt-text">${escapeHtml(plugin.aiPrompt || '请帮我安装 ' + plugin.name)}</span>
+                    <button class="copy-btn" data-copy="${escapeAttr(plugin.aiPrompt || '请帮我安装 ' + plugin.name)}" title="复制到剪贴板">复制</button>
                   </div>
                 </div>
                 <div class="plugin-install-method">
                   <span class="method-label">${ICONS.terminal} 或手动安装：</span>
-                  <code class="plugin-install-cmd" data-copy="${plugin.install}" title="点击复制">
-                    ${plugin.install}
+                  <code class="plugin-install-cmd" data-copy="${escapeAttr(plugin.install)}" title="点击复制">
+                    ${escapeHtml(plugin.install)}
                   </code>
                 </div>
               </div>
@@ -2275,10 +2275,10 @@
         <div class="commit-content">
           <div class="commit-message">${escapeHtml(commit.message)}</div>
           <div class="commit-meta">
-            ${commit.avatar_url ? `<img src="${commit.avatar_url}" alt="" class="commit-avatar">` : ''}
+            ${commit.avatar_url ? `<img src="${escapeAttr(commit.avatar_url)}" alt="" class="commit-avatar">` : ''}
             <span class="commit-author">${escapeHtml(commit.author)}</span>
             <span class="commit-date">${formatDate(commit.date)}</span>
-            ${commit.url && data.is_public ? `<a href="${commit.url}" target="_blank" class="commit-sha">${commit.short_sha}</a>` : `<span class="commit-sha">${commit.short_sha}</span>`}
+            ${commit.url && data.is_public ? `<a href="${escapeAttr(commit.url)}" target="_blank" class="commit-sha">${escapeHtml(commit.short_sha)}</a>` : `<span class="commit-sha">${escapeHtml(commit.short_sha)}</span>`}
           </div>
         </div>
       </div>
