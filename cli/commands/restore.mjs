@@ -17,7 +17,9 @@ async function findOpenClawDir() {
   try {
     const npmRoot = execSync('npm root -g', { encoding: 'utf-8' }).trim();
     candidates.push(path.join(npmRoot, 'openclaw'));
-  } catch {}
+  } catch (err) {
+    // npm not available or npm root -g failed - skip global lookup
+  }
   
   for (const dir of candidates) {
     try {
@@ -27,7 +29,9 @@ async function findOpenClawDir() {
       if (pkg.name === 'openclaw') {
         return dir;
       }
-    } catch {}
+    } catch (err) {
+      // Directory doesn't exist or package.json is invalid - try next candidate
+    }
   }
   
   return null;
@@ -79,11 +83,13 @@ export async function restoreCommand(args) {
     log.success(`已恢复 ${modifiedFiles.length} 个文件`);
     
   } catch (err) {
-    if (err.message?.includes('git')) {
+    if (err.status === 128 || err.message?.includes('not a git repository')) {
       log.error('目标目录不是 git 仓库');
       console.log(`${colors.dim}restore 命令需要目标是 git 仓库才能恢复文件${colors.reset}`);
+    } else if (err.message?.includes('git')) {
+      log.error(`git 操作失败: ${err.message}`);
     } else {
-      log.error(err.message);
+      log.error(`恢复操作失败: ${err.message || err}`);
     }
     process.exit(1);
   }

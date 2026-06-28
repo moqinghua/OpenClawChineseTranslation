@@ -73,9 +73,9 @@ export async function applyCopyFiles(copyConfig, targetDir, options = {}) {
     try {
       // 检查源文件是否存在
       await fs.access(sourcePath);
-    } catch {
+    } catch (err) {
       stats.notFound++;
-      if (verbose) log.warn(`源文件不存在: ${copyItem.source}`);
+      if (verbose) log.warn(`源文件不存在: ${copyItem.source} (${err.code || err.message})`);
       continue;
     }
 
@@ -88,8 +88,13 @@ export async function applyCopyFiles(copyConfig, targetDir, options = {}) {
         if (verbose) log.dim(`已存在: ${copyItem.target}`);
         continue;
       }
-    } catch {
-      // 目标文件不存在，需要创建
+    } catch (err) {
+      if (err.code === 'ENOENT') {
+        // Target file doesn't exist - will be created below
+      } else {
+        // Unexpected error (permission denied, etc.) - propagate
+        throw new Error(`无法读取目标文件 ${copyItem.target}: ${err.message}`);
+      }
     }
 
     if (!dryRun && !verify) {

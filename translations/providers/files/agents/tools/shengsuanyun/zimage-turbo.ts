@@ -60,13 +60,15 @@ async function generateImage(params: {
     });
 
     if (!res.ok) {
-      return { success: false, error: `API Error: ${res.statusText}` };
+      const errorBody = await res.text().catch(() => "");
+      return { success: false, error: `API Error (${res.status}): ${errorBody || res.statusText}` };
     }
     const data = (await res.json()) as TaskResponse;
     if (data.code != "success" || !data.data?.request_id) {
       return { success: false, error: data.message || "No image URL returned in response" };
     }
     let trys = 0;
+    let lastPollError = "";
     while (trys < 18) {
       trys += 1;
       try {
@@ -81,11 +83,15 @@ async function generateImage(params: {
           },
         );
         if (!imgs.ok) {
+          lastPollError = `Polling failed with status ${imgs.status}: ${imgs.statusText}`;
+          console.warn(`[zimage-turbo] Poll attempt ${trys}/18 failed: ${lastPollError}`);
           await new Promise((resolve) => setTimeout(resolve, 20000));
           continue;
         }
         const img_urls = (await imgs.json()) as TaskResponse;
         if (img_urls.code != "success") {
+          lastPollError = `Unexpected response code: ${img_urls.code}, message: ${img_urls.message || "none"}`;
+          console.warn(`[zimage-turbo] Poll attempt ${trys}/18: ${lastPollError}`);
           await new Promise((resolve) => setTimeout(resolve, 20000));
           continue;
         }
@@ -100,11 +106,15 @@ async function generateImage(params: {
         }
         await new Promise((resolve) => setTimeout(resolve, 20000));
       } catch (e) {
-        console.log("createZImageTurboTool() error:", e);
+        lastPollError = e instanceof Error ? e.message : String(e);
+        console.warn(`[zimage-turbo] Poll attempt ${trys}/18 exception: ${lastPollError}`);
         await new Promise((resolve) => setTimeout(resolve, 20000));
       }
     }
-    return { success: false, error: "6 minutes timeout!" };
+    return {
+      success: false,
+      error: `Timeout after 6 minutes polling task ${data.data?.request_id}. Last error: ${lastPollError || "no progress"}`,
+    };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : "Unknown error" };
   }

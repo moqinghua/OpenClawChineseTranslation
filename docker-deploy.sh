@@ -175,7 +175,17 @@ cleanup_existing() {
 pull_image() {
     echo ""
     echo -e "${BLUE}📦 拉取 Docker 镜像...${NC}"
-    docker pull "$IMAGE"
+    if ! docker pull "$IMAGE"; then
+        echo -e "${RED}❌ 镜像拉取失败: $IMAGE${NC}"
+        echo ""
+        echo -e "${YELLOW}可能原因：${NC}"
+        echo "  - 网络连接问题"
+        echo "  - 镜像名称或标签不存在"
+        if [ "$USE_CHINA" = false ]; then
+            echo "  - 如果是网络问题，可尝试添加 --china 参数使用国内加速源"
+        fi
+        exit 1
+    fi
     echo -e "${GREEN}✓${NC} 镜像拉取完成"
 }
 
@@ -201,12 +211,18 @@ init_config() {
     echo -e "${BLUE}⚙️  初始化 OpenClaw 配置...${NC}"
     
     # 执行 setup
-    docker run --rm -v "${VOLUME_NAME}:/root/.openclaw" "$IMAGE" openclaw setup
-    echo -e "${GREEN}✓${NC} 基础配置完成"
+    if ! docker run --rm -v "${VOLUME_NAME}:/root/.openclaw" "$IMAGE" openclaw setup; then
+        echo -e "${YELLOW}⚠${NC} 基础配置命令未成功完成，继续尝试其他配置..."
+    else
+        echo -e "${GREEN}✓${NC} 基础配置完成"
+    fi
     
     # 设置 gateway.mode
-    docker run --rm -v "${VOLUME_NAME}:/root/.openclaw" "$IMAGE" openclaw config set gateway.mode local
-    echo -e "${GREEN}✓${NC} 设置 gateway.mode = local"
+    if ! docker run --rm -v "${VOLUME_NAME}:/root/.openclaw" "$IMAGE" openclaw config set gateway.mode local; then
+        echo -e "${YELLOW}⚠${NC} 设置 gateway.mode 失败，可能需要手动配置"
+    else
+        echo -e "${GREEN}✓${NC} 设置 gateway.mode = local"
+    fi
     
     # 远程访问配置
     if [ "$LOCAL_ONLY" = false ]; then
@@ -214,13 +230,19 @@ init_config() {
         echo -e "${BLUE}🌐 配置远程访问...${NC}"
         
         # 设置 bind 模式
-        docker run --rm -v "${VOLUME_NAME}:/root/.openclaw" "$IMAGE" openclaw config set gateway.bind lan
-        echo -e "${GREEN}✓${NC} 设置 gateway.bind = lan"
+        if ! docker run --rm -v "${VOLUME_NAME}:/root/.openclaw" "$IMAGE" openclaw config set gateway.bind lan; then
+            echo -e "${YELLOW}⚠${NC} 设置 gateway.bind 失败，可能需要手动配置"
+        else
+            echo -e "${GREEN}✓${NC} 设置 gateway.bind = lan"
+        fi
         
         # 设置访问令牌（用于 Dashboard 认证）
         if [ -n "$GATEWAY_TOKEN" ]; then
-            docker run --rm -v "${VOLUME_NAME}:/root/.openclaw" "$IMAGE" openclaw config set gateway.auth.token "$GATEWAY_TOKEN"
-            echo -e "${GREEN}✓${NC} 设置 gateway.auth.token"
+            if ! docker run --rm -v "${VOLUME_NAME}:/root/.openclaw" "$IMAGE" openclaw config set gateway.auth.token "$GATEWAY_TOKEN"; then
+                echo -e "${YELLOW}⚠${NC} 设置 gateway.auth.token 失败，可能需要手动配置"
+            else
+                echo -e "${GREEN}✓${NC} 设置 gateway.auth.token"
+            fi
         fi
     fi
 }
@@ -250,7 +272,17 @@ start_container() {
     fi
     
     # 执行
-    eval $DOCKER_CMD
+    if ! eval $DOCKER_CMD; then
+        echo -e "${RED}❌ 容器启动失败${NC}"
+        echo ""
+        echo -e "${YELLOW}可能原因：${NC}"
+        echo "  - 端口 ${PORT} 已被占用"
+        echo "  - 镜像不存在或已损坏"
+        echo "  - Docker 资源不足"
+        echo ""
+        echo "请检查 Docker 日志: docker logs $CONTAINER_NAME"
+        exit 1
+    fi
     
     echo -e "${GREEN}✓${NC} 容器启动完成"
 }
