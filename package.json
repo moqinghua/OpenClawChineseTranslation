@@ -37,7 +37,8 @@
     "status": "node cli/index.mjs status",
     "apply": "node cli/index.mjs apply",
     "verify": "node cli/index.mjs verify",
-    "restore": "node cli/index.mjs restore"
+    "restore": "node cli/index.mjs restore",
+    "test": "node --test tests/node/*.test.mjs"
   },
   "engines": {
     "node": ">=22.12.0"
