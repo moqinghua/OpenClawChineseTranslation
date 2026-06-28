@@ -17,13 +17,26 @@
 
 set -e
 
-# 颜色定义
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-CYAN='\033[0;36m'
-NC='\033[0m' # No Color
+# 加载共享工具库
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$SCRIPT_DIR/scripts/common.sh" ]; then
+    source "$SCRIPT_DIR/scripts/common.sh"
+else
+    # 颜色定义（独立运行时的兜底）
+    RED='\033[0;31m'
+    GREEN='\033[0;32m'
+    YELLOW='\033[1;33m'
+    BLUE='\033[0;34m'
+    CYAN='\033[0;36m'
+    NC='\033[0m' # No Color
+
+    check_command() {
+        if ! command -v "$1" &> /dev/null; then
+            return 1
+        fi
+        return 0
+    }
+fi
 
 # 默认配置
 CONTAINER_NAME="openclaw"
@@ -94,28 +107,22 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Logo
-print_banner() {
-    echo -e "${CYAN}"
-    echo "╔═══════════════════════════════════════════════════════════╗"
-    echo "║                                                           ║"
-    echo "║     🦞 OpenClaw 汉化发行版 - Docker 部署                  ║"
-    echo "║        开源个人 AI 助手平台                              ║"
-    echo "║                                                           ║"
-    echo "║     武汉晴辰天下网络科技有限公司                          ║"
-    echo "║     https://openclaw.qt.cool/                             ║"
-    echo "║                                                           ║"
-    echo "╚═══════════════════════════════════════════════════════════╝"
-    echo -e "${NC}"
-}
-
-# 检查命令是否存在
-check_command() {
-    if ! command -v "$1" &> /dev/null; then
-        return 1
-    fi
-    return 0
-}
+# Logo (如果 common.sh 已加载，使用其 print_banner；否则定义本地版本)
+if ! type print_banner &>/dev/null 2>&1; then
+    print_banner() {
+        echo -e "${CYAN}"
+        echo "╔═══════════════════════════════════════════════════════════╗"
+        echo "║                                                           ║"
+        echo "║     🦞 OpenClaw 汉化发行版 - Docker 部署                  ║"
+        echo "║        开源个人 AI 助手平台                              ║"
+        echo "║                                                           ║"
+        echo "║     武汉晴辰天下网络科技有限公司                          ║"
+        echo "║     https://openclaw.qt.cool/                             ║"
+        echo "║                                                           ║"
+        echo "╚═══════════════════════════════════════════════════════════╝"
+        echo -e "${NC}"
+    }
+fi
 
 # 检查 Docker
 check_docker() {
