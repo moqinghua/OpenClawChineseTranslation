@@ -36,18 +36,43 @@ LOCAL_ONLY=false
 SKIP_INIT=false
 USE_CHINA=false
 
+# 输入验证
+validate_port() {
+    if ! [[ "$1" =~ ^[0-9]+$ ]] || [ "$1" -lt 1 ] || [ "$1" -gt 65535 ]; then
+        echo -e "${RED}无效的端口号: $1（需要 1-65535 的数字）${NC}"
+        exit 1
+    fi
+}
+
+validate_name() {
+    if ! [[ "$1" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]]; then
+        echo -e "${RED}无效的容器名: $1（仅允许字母、数字、下划线、点、连字符）${NC}"
+        exit 1
+    fi
+}
+
+validate_token() {
+    if [[ "$1" =~ [[:space:]\;\&\|\$\`\(\)] ]]; then
+        echo -e "${RED}无效的 Token: 包含非法字符${NC}"
+        exit 1
+    fi
+}
+
 # 解析参数
 while [[ $# -gt 0 ]]; do
     case $1 in
         --token)
+            validate_token "$2"
             GATEWAY_TOKEN="$2"
             shift 2
             ;;
         --port)
+            validate_port "$2"
             PORT="$2"
             shift 2
             ;;
         --name)
+            validate_name "$2"
             CONTAINER_NAME="$2"
             shift 2
             ;;
@@ -230,27 +255,27 @@ start_container() {
     echo ""
     echo -e "${BLUE}🚀 启动 OpenClaw 容器...${NC}"
     
-    # 构建 docker run 命令
-    DOCKER_CMD="docker run -d"
-    DOCKER_CMD+=" --name $CONTAINER_NAME"
-    DOCKER_CMD+=" -p ${PORT}:18789"
-    DOCKER_CMD+=" -v ${VOLUME_NAME}:/root/.openclaw"
+    # 构建 docker run 命令参数数组（避免 eval 注入风险）
+    DOCKER_ARGS=(run -d)
+    DOCKER_ARGS+=(--name "$CONTAINER_NAME")
+    DOCKER_ARGS+=(-p "${PORT}:18789")
+    DOCKER_ARGS+=(-v "${VOLUME_NAME}:/root/.openclaw")
     
     # 添加 Token 环境变量
     if [ -n "$GATEWAY_TOKEN" ]; then
-        DOCKER_CMD+=" -e OPENCLAW_GATEWAY_TOKEN=$GATEWAY_TOKEN"
+        DOCKER_ARGS+=(-e "OPENCLAW_GATEWAY_TOKEN=$GATEWAY_TOKEN")
     fi
     
-    DOCKER_CMD+=" --restart unless-stopped"
-    DOCKER_CMD+=" $IMAGE"
+    DOCKER_ARGS+=(--restart unless-stopped)
+    DOCKER_ARGS+=("$IMAGE")
     
     # 远程访问需要显式运行 gateway
     if [ "$LOCAL_ONLY" = false ]; then
-        DOCKER_CMD+=" openclaw gateway run"
+        DOCKER_ARGS+=(openclaw gateway run)
     fi
     
     # 执行
-    eval $DOCKER_CMD
+    docker "${DOCKER_ARGS[@]}"
     
     echo -e "${GREEN}✓${NC} 容器启动完成"
 }
@@ -290,7 +315,7 @@ print_success() {
     echo "   端口:     $PORT"
     
     if [ -n "$GATEWAY_TOKEN" ]; then
-        echo "   Token:    $GATEWAY_TOKEN"
+        echo "   Token:    ${GATEWAY_TOKEN:0:4}****（已隐藏）"
     fi
     echo ""
     
@@ -302,7 +327,7 @@ print_success() {
     else
         echo "   本地访问: http://localhost:${PORT}"
         if [ -n "$GATEWAY_TOKEN" ]; then
-            echo "   远程访问: http://${LOCAL_IP}:${PORT}?token=${GATEWAY_TOKEN}"
+            echo "   远程访问: http://${LOCAL_IP}:${PORT}  （在 Dashboard 输入 Token 连接）"
         else
             echo "   远程访问: http://${LOCAL_IP}:${PORT}"
         fi
@@ -331,8 +356,7 @@ print_success() {
     echo "   3. 点击「连接」按钮"
     echo ""
     if [ -n "$GATEWAY_TOKEN" ]; then
-        echo -e "   ${GREEN}复制此 URL 直接访问：${NC}"
-        echo -e "   ${CYAN}http://${LOCAL_IP}:${PORT}?token=${GATEWAY_TOKEN}${NC}"
+        echo -e "   ${GREEN}在 Dashboard 的「网关令牌」输入框中填入 Token 连接${NC}"
         echo ""
     fi
     
@@ -362,7 +386,7 @@ main() {
     # 如果没有指定 Token，生成一个
     if [ -z "$GATEWAY_TOKEN" ] && [ "$LOCAL_ONLY" = false ]; then
         GATEWAY_TOKEN=$(generate_token)
-        echo -e "${GREEN}✓${NC} 自动生成 Token: $GATEWAY_TOKEN"
+        echo -e "${GREEN}✓${NC} 自动生成 Token: ${GATEWAY_TOKEN:0:4}****（完整 Token 请查看: docker inspect --format='{{range .Config.Env}}{{println .}}{{end}}' $CONTAINER_NAME | grep TOKEN）"
     fi
     
     cleanup_existing
