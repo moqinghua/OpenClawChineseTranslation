@@ -25,7 +25,9 @@ async function findOpenClawDir() {
     const npmRoot = execSync('npm root -g', { encoding: 'utf-8' }).trim();
     candidates.push(path.join(npmRoot, 'openclaw'));
     candidates.push(path.join(npmRoot, 'openclaw-zh'));
-  } catch {}
+  } catch (err) {
+    // npm not available or npm root -g failed - skip global lookup
+  }
   
   for (const dir of candidates) {
     try {
@@ -35,7 +37,9 @@ async function findOpenClawDir() {
       if (pkg.name === 'openclaw' || pkg.name === 'openclaw-zh') {
         return { dir, pkg };
       }
-    } catch {}
+    } catch (err) {
+      // Directory doesn't exist or package.json is invalid - try next candidate
+    }
   }
   
   return null;
@@ -64,8 +68,8 @@ export async function statusCommand(args) {
       } else {
         console.log(`   汉化: ${colors.yellow}✗ 未应用${colors.reset}`);
       }
-    } catch {
-      console.log(`   汉化: ${colors.dim}无法检测${colors.reset}`);
+    } catch (err) {
+      console.log(`   汉化: ${colors.dim}无法检测 (${err.code || err.message})${colors.reset}`);
     }
   } else {
     log.warn('未找到 OpenClaw 安装');
@@ -101,7 +105,9 @@ export async function statusCommand(args) {
     
     console.log(`   版本: ${colors.cyan}${pkg.version}${colors.reset}`);
     console.log(`   目录: ${ROOT_DIR}`);
-  } catch {}
+  } catch (err) {
+    log.warn(`无法读取项目 package.json: ${err.message}`);
+  }
   
   console.log('');
 }

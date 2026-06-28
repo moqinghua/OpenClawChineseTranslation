@@ -238,22 +238,49 @@ async function callTaskGenerations(params: {
     };
   }
 
+  let lastPollError = "";
+  let consecutiveFailures = 0;
+
   for (let i = 0; i < 30; i++) {
     await delay(6000);
 
-    const pollRes = await fetch(`${SHENGSUANYUN_BASE_URL}/tasks/generations/${requestId}`, {
-      method: "GET",
-      headers: {
-        ...APP_HEADERS,
-        Authorization: `Bearer ${params.apiKey}`,
-      },
-      signal: AbortSignal.timeout(30000),
-    });
-
-    if (!pollRes.ok) {
+    let pollRes: Response;
+    try {
+      pollRes = await fetch(`${SHENGSUANYUN_BASE_URL}/tasks/generations/${requestId}`, {
+        method: "GET",
+        headers: {
+          ...APP_HEADERS,
+          Authorization: `Bearer ${params.apiKey}`,
+        },
+        signal: AbortSignal.timeout(30000),
+      });
+    } catch (fetchErr) {
+      lastPollError = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
+      consecutiveFailures++;
+      console.warn(`[shengsuanyun-generate] Poll ${i + 1}/30 network error: ${lastPollError}`);
+      if (consecutiveFailures >= 5) {
+        return {
+          success: false,
+          error: `轮询失败（连续 ${consecutiveFailures} 次网络错误），最后错误: ${lastPollError}`,
+        };
+      }
       continue;
     }
 
+    if (!pollRes.ok) {
+      lastPollError = `HTTP ${pollRes.status}: ${pollRes.statusText}`;
+      consecutiveFailures++;
+      console.warn(`[shengsuanyun-generate] Poll ${i + 1}/30 HTTP error: ${lastPollError}`);
+      if (consecutiveFailures >= 5) {
+        return {
+          success: false,
+          error: `轮询失败（连续 ${consecutiveFailures} 次 HTTP 错误），最后错误: ${lastPollError}`,
+        };
+      }
+      continue;
+    }
+
+    consecutiveFailures = 0;
     const pollPayload = await readResponsePayload(pollRes);
     const status = getTaskStatus(pollPayload);
     if (taskFailed(status)) {
@@ -278,7 +305,7 @@ async function callTaskGenerations(params: {
 
   return {
     success: false,
-    error: "任务超时（约 3 分钟），请稍后重试",
+    error: `任务超时（约 3 分钟），request_id: ${requestId}${lastPollError ? `，最后轮询错误: ${lastPollError}` : ""}`,
   };
 }
 

@@ -174,24 +174,30 @@ run_setup_if_needed() {
         echo -e "${BLUE}🔧 正在配置胜算云...${NC}"
         echo ""
         
+        local ONBOARD_ERR
+        ONBOARD_ERR=$(mktemp)
         if openclaw onboard --non-interactive \
             --auth-choice shengsuanyun-api-key \
             --shengsuanyun-api-key "$SHENGSUANYUN_KEY" \
-            --accept-risk 2>/dev/null; then
+            --accept-risk 2>"$ONBOARD_ERR"; then
             echo -e "${GREEN}✓${NC} 胜算云配置完成！"
         else
             # 降级：设置环境变量后重试
             export SHENGSUANYUN_API_KEY="$SHENGSUANYUN_KEY"
             if openclaw onboard --non-interactive \
                 --auth-choice shengsuanyun-api-key \
-                --accept-risk 2>/dev/null; then
+                --accept-risk 2>"$ONBOARD_ERR"; then
                 echo -e "${GREEN}✓${NC} 胜算云配置完成（环境变量模式）！"
             else
                 echo -e "${YELLOW}⚠${NC} 胜算云自动配置失败，请手动运行:"
                 echo "   openclaw onboard"
                 echo "   然后在认证选项中选择 '胜算云 API 密钥'"
+                if [ -s "$ONBOARD_ERR" ]; then
+                    echo -e "${YELLOW}   错误详情: $(cat "$ONBOARD_ERR")${NC}"
+                fi
             fi
         fi
+        rm -f "$ONBOARD_ERR"
         return 0
     fi
     
@@ -207,11 +213,17 @@ run_setup_if_needed() {
     echo ""
     
     # 尝试运行非交互式 setup
-    if openclaw setup --non-interactive 2>/dev/null; then
+    local SETUP_ERR
+    SETUP_ERR=$(mktemp)
+    if openclaw setup --non-interactive 2>"$SETUP_ERR"; then
         echo -e "${GREEN}✓${NC} 自动初始化完成"
     else
         echo -e "${YELLOW}⚠${NC} 自动初始化跳过（可能需要交互），请手动运行: openclaw onboard"
+        if [ -s "$SETUP_ERR" ]; then
+            echo -e "${YELLOW}   详情: $(head -3 "$SETUP_ERR")${NC}"
+        fi
     fi
+    rm -f "$SETUP_ERR"
 }
 
 # 打印成功信息

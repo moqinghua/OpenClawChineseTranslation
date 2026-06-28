@@ -29,7 +29,9 @@ async function findOpenClawDir() {
     const npmRoot = execSync('npm root -g', { encoding: 'utf-8' }).trim();
     candidates.push(path.join(npmRoot, 'openclaw'));
     candidates.push(path.join(npmRoot, 'openclaw-zh'));
-  } catch {}
+  } catch (err) {
+    // npm not available or npm root -g failed - skip global lookup
+  }
   
   for (const dir of candidates) {
     try {
@@ -39,7 +41,9 @@ async function findOpenClawDir() {
       if (pkg.name === 'openclaw' || pkg.name === 'openclaw-zh') {
         return dir;
       }
-    } catch {}
+    } catch (err) {
+      // Directory doesn't exist or package.json is invalid - try next candidate
+    }
   }
   
   return null;

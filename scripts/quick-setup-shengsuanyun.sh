@@ -149,16 +149,16 @@ else
     # 仅配置认证（已有 onboard 的用户切换到胜算云）
     echo -e "${CYAN}▶ 配置胜算云认证信息...${NC}"
     
-    openclaw configure --section auth <<EOF
+    if ! openclaw configure --section auth <<EOF
 shengsuanyun-api-key
 $API_KEY
 EOF
-    
-    # 如果交互式 configure 不方便，回退到环境变量 + 重新 onboard
-    if [ $? -ne 0 ]; then
+    then
         echo -e "${YELLOW}⚠ 交互式配置失败，尝试非交互式方式...${NC}"
         export SHENGSUANYUN_API_KEY="$API_KEY"
-        openclaw onboard --non-interactive --auth-choice shengsuanyun-api-key --accept-risk 2>/dev/null || true
+        if ! openclaw onboard --non-interactive --auth-choice shengsuanyun-api-key --accept-risk 2>&1; then
+            echo -e "${YELLOW}⚠ 非交互式配置也失败，请手动运行: openclaw onboard${NC}"
+        fi
     fi
     
     echo ""

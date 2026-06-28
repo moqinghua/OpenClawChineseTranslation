@@ -229,8 +229,13 @@ def inject_panel():
     
     # 读取并注入面板数据
     if os.path.exists(panel_data_path):
-        with open(panel_data_path, 'r', encoding='utf-8') as f:
-            panel_data_obj = json.load(f)
+        try:
+            with open(panel_data_path, 'r', encoding='utf-8') as f:
+                panel_data_obj = json.load(f)
+        except json.JSONDecodeError as e:
+            print(f"❌ 面板数据 JSON 解析失败: {panel_data_path}")
+            print(f"   错误详情: {e}")
+            sys.exit(1)
         panel_data_js = json.dumps(panel_data_obj, ensure_ascii=False)
         panel_js = re.sub(
             r'/\*PANEL_DATA_PLACEHOLDER\*/\{[\s\S]*?\}/\*END_PANEL_DATA\*/',
@@ -261,4 +266,10 @@ def inject_panel():
     print("=" * 50)
 
 if __name__ == '__main__':
-    inject_panel()
+    try:
+        inject_panel()
+    except Exception as e:
+        print(f"❌ 注入过程发生未预期的错误: {e}")
+        import traceback
+        traceback.print_exc()
+        sys.exit(1)
