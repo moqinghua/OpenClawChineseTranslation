@@ -15,13 +15,26 @@
 
 set -e
 
-# 颜色定义
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-CYAN='\033[0;36m'
-NC='\033[0m' # No Color
+# 加载共享工具库
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$SCRIPT_DIR/scripts/common.sh" ]; then
+    source "$SCRIPT_DIR/scripts/common.sh"
+else
+    # 颜色定义（独立运行时的兜底）
+    RED='\033[0;31m'
+    GREEN='\033[0;32m'
+    YELLOW='\033[1;33m'
+    BLUE='\033[0;34m'
+    CYAN='\033[0;36m'
+    NC='\033[0m' # No Color
+
+    check_command() {
+        if ! command -v "$1" &> /dev/null; then
+            return 1
+        fi
+        return 0
+    }
+fi
 
 # 默认安装稳定版
 INSTALL_NIGHTLY=false
@@ -71,65 +84,62 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Logo
-print_banner() {
-    echo -e "${CYAN}"
-    echo "╔═══════════════════════════════════════════════════════════╗"
-    echo "║                                                           ║"
-    echo "║     🦞 OpenClaw 汉化发行版                                ║"
-    echo "║        开源个人 AI 助手平台                              ║"
-    echo "║                                                           ║"
-    echo "║     武汉晴辰天下网络科技有限公司                          ║"
-    echo "║     https://openclaw.qt.cool/                             ║"
-    echo "║                                                           ║"
-    echo "╚═══════════════════════════════════════════════════════════╝"
-    echo -e "${NC}"
-}
+# Logo (如果 common.sh 已加载，使用其 print_banner；否则定义本地版本)
+if ! type print_banner &>/dev/null 2>&1; then
+    print_banner() {
+        echo -e "${CYAN}"
+        echo "╔═══════════════════════════════════════════════════════════╗"
+        echo "║                                                           ║"
+        echo "║     🦞 OpenClaw 汉化发行版                                ║"
+        echo "║        开源个人 AI 助手平台                              ║"
+        echo "║                                                           ║"
+        echo "║     武汉晴辰天下网络科技有限公司                          ║"
+        echo "║     https://openclaw.qt.cool/                             ║"
+        echo "║                                                           ║"
+        echo "╚═══════════════════════════════════════════════════════════╝"
+        echo -e "${NC}"
+    }
+fi
 
-# 检查命令是否存在
-check_command() {
-    if ! command -v "$1" &> /dev/null; then
-        return 1
-    fi
-    return 0
-}
+# check_node_version 和 check_npm 如果 common.sh 已提供则跳过
+if ! type check_node_version &>/dev/null 2>&1; then
+    check_node_version() {
+        if ! check_command node; then
+            echo -e "${RED}❌ 未检测到 Node.js${NC}"
+            echo ""
+            echo -e "${YELLOW}请先安装 Node.js 22.12.0 或更高版本：${NC}"
+            echo "  官网: https://nodejs.org/"
+            echo "  推荐: 使用 nvm 管理 Node.js 版本"
+            echo ""
+            exit 1
+        fi
 
-# 检查 Node.js 版本
-check_node_version() {
-    if ! check_command node; then
-        echo -e "${RED}❌ 未检测到 Node.js${NC}"
-        echo ""
-        echo -e "${YELLOW}请先安装 Node.js 22.12.0 或更高版本：${NC}"
-        echo "  官网: https://nodejs.org/"
-        echo "  推荐: 使用 nvm 管理 Node.js 版本"
-        echo ""
-        exit 1
-    fi
+        NODE_VERSION=$(node -v | sed 's/v//')
+        NODE_MAJOR=$(echo "$NODE_VERSION" | cut -d. -f1)
 
-    NODE_VERSION=$(node -v | sed 's/v//')
-    NODE_MAJOR=$(echo "$NODE_VERSION" | cut -d. -f1)
+        if [ "$NODE_MAJOR" -lt 22 ]; then
+            echo -e "${RED}❌ Node.js 版本过低: v$NODE_VERSION${NC}"
+            echo ""
+            echo -e "${YELLOW}OpenClaw 需要 Node.js >= 22.12.0${NC}"
+            echo "请升级 Node.js 后重试"
+            echo ""
+            exit 1
+        fi
 
-    if [ "$NODE_MAJOR" -lt 22 ]; then
-        echo -e "${RED}❌ Node.js 版本过低: v$NODE_VERSION${NC}"
-        echo ""
-        echo -e "${YELLOW}OpenClaw 需要 Node.js >= 22.12.0${NC}"
-        echo "请升级 Node.js 后重试"
-        echo ""
-        exit 1
-    fi
+        echo -e "${GREEN}✓${NC} Node.js 版本: v$NODE_VERSION"
+    }
+fi
 
-    echo -e "${GREEN}✓${NC} Node.js 版本: v$NODE_VERSION"
-}
-
-# 检查 npm
-check_npm() {
-    if ! check_command npm; then
-        echo -e "${RED}❌ 未检测到 npm${NC}"
-        exit 1
-    fi
-    NPM_VERSION=$(npm -v)
-    echo -e "${GREEN}✓${NC} npm 版本: v$NPM_VERSION"
-}
+if ! type check_npm &>/dev/null 2>&1; then
+    check_npm() {
+        if ! check_command npm; then
+            echo -e "${RED}❌ 未检测到 npm${NC}"
+            exit 1
+        fi
+        NPM_VERSION=$(npm -v)
+        echo -e "${GREEN}✓${NC} npm 版本: v$NPM_VERSION"
+    }
+fi
 
 # 卸载原版（如果存在）
 uninstall_original() {

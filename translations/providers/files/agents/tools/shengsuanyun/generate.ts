@@ -10,12 +10,9 @@ import {
 import { readStringParam, readStringArrayParam, readNumberParam } from "../common.ts";
 import { createGemini3ProImageTool } from "./gemini3pro-image-preview.ts";
 import { createZImageTurboTool } from "./zimage-turbo.ts";
+import { APP_HEADERS } from "./shared-api.ts";
 
-export const APP_HEADERS: Record<string, string> = {
-  "HTTP-Referer": "https://openclaw.ai",
-  "X-Title": "OpenClaw",
-  "Content-Type": "application/json",
-};
+export { APP_HEADERS };
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
